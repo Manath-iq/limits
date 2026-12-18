@@ -1,14 +1,14 @@
 import SwiftUI
 import LimitsCore
 
-// Compact native utility: warm neutral surfaces, SF typography, white primary action.
+// Compact native utility: achromatic surfaces, SF typography, white primary action.
 enum Palette {
-    static let background = adaptive(0x171815, 0xF5F5F0)
-    static let surface = adaptive(0x20211E, 0xFFFFFF)
-    static let raised = adaptive(0x2A2C26, 0xEAECE3)
-    static let line = adaptive(0x363830, 0xDDDFD5)
-    static let text = adaptive(0xEFEFE9, 0x24261F)
-    static let secondary = adaptive(0xA8ABA0, 0x626659)
+    static let background = adaptive(0x171717, 0xF5F5F5)
+    static let surface = adaptive(0x202020, 0xFFFFFF)
+    static let raised = adaptive(0x2B2B2B, 0xEAEAEA)
+    static let line = adaptive(0x373737, 0xDDDDDD)
+    static let text = adaptive(0xEFEFEF, 0x252525)
+    static let secondary = adaptive(0xAAAAAA, 0x656565)
     static let accent = text
     static let onAccent = background
     private static func adaptive(_ dark: UInt32, _ light: UInt32) -> Color {
@@ -77,7 +77,7 @@ struct Panel: View {
             } else {
                 Button { store.refresh() } label: {
                     Label(store.refreshing ? "Обновляем" : "Обновить", systemImage: "arrow.clockwise")
-                }.buttonStyle(PrimaryButton()).disabled(store.refreshing)
+                }.buttonStyle(PrimaryButton()).disabled(store.refreshing).focusEffectDisabled()
                 Button { store.settings = true } label: {
                     Image(systemName: "slider.horizontal.3").font(.system(size: 14, weight: .medium)).frame(width: 28, height: 30)
                 }.buttonStyle(QuietButton()).help("Настройки").accessibilityLabel("Настройки")
@@ -114,9 +114,9 @@ struct Panel: View {
                         }.modifier(Surface())
                     }
                 }
-                ForEach(store.warnings, id: \.self) { Text($0).font(.caption).foregroundStyle(.orange) }
+                ForEach(store.warnings, id: \.self) { Label($0, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(Palette.secondary) }
             }.padding(.horizontal, 16).padding(.bottom, 16)
-        }.scrollIndicators(.hidden)
+        }.scrollIndicators(.never)
             .frame(height: min(440, max(220, CGFloat(store.visible.count) * 145 + 190)))
     }
 
@@ -167,7 +167,12 @@ struct Panel: View {
             if store.refreshing {
                 ProgressView().controlSize(.mini).scaleEffect(0.75).frame(width: 10, height: 10)
             } else {
-                Circle().fill(store.errors.isEmpty ? Palette.secondary : Color.orange).frame(width: 5, height: 5)
+                if store.errors.isEmpty {
+                    Circle().fill(Palette.secondary).frame(width: 5, height: 5)
+                } else {
+                    Image(systemName: "exclamationmark.circle").font(.system(size: 10)).foregroundStyle(Palette.secondary)
+                        .accessibilityLabel("Есть ошибки обновления")
+                }
             }
             TimelineView(.periodic(from: .now, by: 30)) { _ in
                 Text(store.refreshing ? "Обновляем лимиты…" : store.lastUpdated.map { "Обновлено \(relative($0))" } ?? "Локальные подключения")
@@ -225,14 +230,14 @@ struct Panel: View {
                     }.font(.system(size: 11)).toggleStyle(.switch).controlSize(.small).tint(Palette.accent)
                         .padding(16).modifier(Surface())
                 }
-                if let error = store.loginError { Text(error).font(.caption).foregroundStyle(.orange) }
+                if let error = store.loginError { Label(error, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(Palette.secondary) }
                 VStack(alignment: .leading, spacing: 6) {
                     Label("Входы остаются на твоём Mac", systemImage: "lock.shield").font(.system(size: 11, weight: .medium))
                     Text("Токены отправляются только ChatGPT для получения лимитов. Файлы авторизации не изменяются.")
                         .font(.system(size: 10)).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
                 }.padding(.horizontal, 4)
             }.padding(.horizontal, 16).padding(.bottom, 20)
-        }.scrollIndicators(.hidden).frame(height: 440)
+        }.scrollIndicators(.never).frame(height: 440)
     }
     private func sectionTitle(_ title: String) -> some View {
         Text(title).font(.system(size: 12, weight: .semibold)).padding(.horizontal, 4)
@@ -286,7 +291,7 @@ struct AccountCard: View {
                 Text("Получаем лимиты…").font(.system(size: 11)).foregroundStyle(Palette.secondary).padding(.vertical, 6)
             }
             if let error {
-                Label(error, systemImage: "exclamationmark.circle").font(.system(size: 10)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Label(error, systemImage: "exclamationmark.circle").font(.system(size: 10)).foregroundStyle(Palette.secondary).fixedSize(horizontal: false, vertical: true)
                 if let usage { Text("Последние данные: \(usage.fetchedAt.formatted(date: .omitted, time: .shortened))").font(.system(size: 9)).foregroundStyle(Palette.secondary) }
             }
             Text(account.sources.joined(separator: " + ")).font(.system(size: 9)).foregroundStyle(Palette.secondary)
@@ -300,7 +305,7 @@ struct LimitBar: View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.line)
-                Capsule().fill(remaining <= 10 ? Color.orange : Palette.accent)
+                Capsule().fill(Palette.accent)
                     .frame(width: geo.size.width * Double(remaining) / 100)
             }
         }.accessibilityHidden(true)

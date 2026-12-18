@@ -76,6 +76,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         else if let button = item.button {
             NSApplication.shared.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            // Opening with the pointer should not select the first button.
+            popover.contentViewController?.view.window?.makeFirstResponder(nil)
             if let date = store.lastUpdated, Date.now.timeIntervalSince(date) > store.interval { store.refresh() }
         }
     }

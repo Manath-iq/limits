@@ -4,6 +4,45 @@ import LimitsCore
 @testable import Limits
 
 final class StoreTests: XCTestCase {
+    @MainActor func testPaletteIsAchromaticInBothAppearances() {
+        for name in [NSAppearance.Name.darkAqua, .aqua] {
+            NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
+                for color in [Palette.background, Palette.surface, Palette.raised, Palette.line, Palette.text, Palette.secondary] {
+                    let rgb = NSColor(color).usingColorSpace(.sRGB)!
+                    XCTAssertEqual(rgb.redComponent, rgb.greenComponent, accuracy: 0.001)
+                    XCTAssertEqual(rgb.greenComponent, rgb.blueComponent, accuracy: 0.001)
+                }
+            }
+        }
+    }
+
+    @MainActor func testNativeScrollersStayDisabledWithOverflow() async throws {
+        _ = NSApplication.shared
+        let suite = "LimitsTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = Store(defaults: defaults)
+        store.accounts = (0..<8).map { Account(id: "\($0)", title: "Codex", subtitle: "demo@example.com", sources: ["Codex"], token: "fake", accountID: nil) }
+        func scrollViews(in view: NSView) -> [NSScrollView] {
+            (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap { scrollViews(in: $0) }
+        }
+        for settings in [false, true] {
+            store.settings = settings
+            let host = NSHostingView(rootView: Panel(store: store))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 560), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let scrollers = scrollViews(in: host)
+            XCTAssertFalse(scrollers.isEmpty)
+            for scroll in scrollers {
+                scroll.scrollerStyle = .legacy
+                scroll.layoutSubtreeIfNeeded()
+                XCTAssertFalse(scroll.hasVerticalScroller)
+                XCTAssertFalse(scroll.hasHorizontalScroller)
+            }
+        }
+    }
+
     @MainActor func testVisibilityPinningAndPersistence() async throws {
         let suite = "LimitsTests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
