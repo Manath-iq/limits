@@ -33,6 +33,26 @@ final class Store: ObservableObject {
         interval = [60.0, 180, 300, 600].contains(stored) ? stored : 180
     }
     var visible: [Account] { accounts.filter { !hidden.contains($0.id) } }
+    func overview(at now: Date = .now) -> (rows: [(window: UsageWindow, count: Int)], accounts: Int) {
+        let current = visible.compactMap { account -> Usage? in
+            guard errors[account.id] == nil, let value = usage[account.id],
+                  now.timeIntervalSince(value.fetchedAt) < interval * 2 + 30 else { return nil }
+            return value
+        }
+        var titles: [String] = []
+        var groups: [String: [Double]] = [:]
+        for value in current {
+            var seen: Set<String> = []
+            for window in value.windows where seen.insert(window.title).inserted {
+                if groups[window.title] == nil { titles.append(window.title) }
+                groups[window.title, default: []].append(window.used)
+            }
+        }
+        return (titles.map { title in
+            let values = groups[title]!
+            return (UsageWindow(title: title, used: values.reduce(0, +) / Double(values.count), resetsAt: nil), values.count)
+        }, current.count)
+    }
     var menuTitle: String {
         if compact { return "" }
         let items = visible.filter { pinned.contains($0.id) }

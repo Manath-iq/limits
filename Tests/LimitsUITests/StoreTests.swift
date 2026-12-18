@@ -38,6 +38,35 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(store.menuTitle, "O —")
     }
 
+    @MainActor func testOverviewSeparatesPeriodsAndExcludesUnavailableAccounts() async throws {
+        let suite = "LimitsTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = Store(defaults: defaults)
+        let now = Date.now
+        for id in ["a", "b", "free", "hidden", "error", "stale", "missing"] {
+            store.accounts.append(Account(id: id, title: "Codex", subtitle: id, sources: ["Codex"], token: "fake", accountID: nil))
+            if id == "missing" { continue }
+            store.usage[id] = Usage(plan: id == "free" ? "free" : "plus", windows: [
+                UsageWindow(title: id == "free" ? "30 дней" : "5 часов", used: id == "b" ? 60 : 20, resetsAt: nil)
+            ], fetchedAt: id == "stale" ? now.addingTimeInterval(-3600) : now)
+        }
+        store.hidden = ["hidden"]
+        store.errors["error"] = "Offline"
+        let summary = store.overview(at: now)
+        XCTAssertEqual(summary.accounts, 3)
+        XCTAssertEqual(summary.rows.count, 2)
+        XCTAssertEqual(summary.rows[0].window.title, "5 часов")
+        XCTAssertEqual(summary.rows[0].window.remaining, 60)
+        XCTAssertEqual(summary.rows[0].count, 2)
+        XCTAssertEqual(summary.rows[1].window.title, "30 дней")
+        XCTAssertEqual(summary.rows[1].window.remaining, 80)
+        XCTAssertNil(summary.rows[0].window.resetsAt)
+        store.hidden = Set(store.accounts.map(\.id))
+        XCTAssertTrue(store.overview(at: now).rows.isEmpty)
+        XCTAssertEqual(store.overview(at: now).accounts, 0)
+    }
+
     @MainActor func testRenderPanels() async throws {
         // Render the actual SwiftUI hierarchy with synthetic data. No account files or network.
         _ = NSApplication.shared
@@ -59,7 +88,7 @@ final class StoreTests: XCTestCase {
                 store.settings = settings
                 let view = NSHostingView(rootView: Panel(store: store).environment(\.colorScheme, dark ? .dark : .light))
                 view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-                view.frame = NSRect(x: 0, y: 0, width: 364, height: settings ? 570 : 475)
+                view.frame = NSRect(x: 0, y: 0, width: 400, height: 560)
                 view.layoutSubtreeIfNeeded()
                 let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
                 view.cacheDisplay(in: view.bounds, to: bitmap)
